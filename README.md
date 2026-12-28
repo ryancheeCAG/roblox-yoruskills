@@ -1,11 +1,12 @@
 # Yoru Skills
 
-A collection of Codex skills for building game assets in Blender and ZBrush and creating visual effects in Unreal Engine. It also covers interactive game interfaces. The collection pairs modeling workflows with Yoru’s UV-guided texturing skill.
+A collection of Codex skills for building game assets in Blender and ZBrush and creating visual effects in Unreal Engine. It also covers interactive game interfaces and sound effects. The collection pairs modeling workflows with Yoru’s UV-guided texturing skill.
 
 ## Choose a workflow
 
 | Asset | Start with |
 | --- | --- |
+| Game sound effects and layered audio for footage | [Yoru Game SFX](skills/yoru-game-sfx/SKILL.md) covers reference listening, original takes, voting and live gameplay checks. |
 | Game menus, HUDs and animated titles | [Yoru Game GUI](skills/yoru-game-gui/SKILL.md) covers concept art, editable layers and live controls. Try the three looks and three motion styles in the offline lab. |
 | An original anime character for Roblox, from a picture or an idea | [Roblox anime character](skills/roblox-anime-character/SKILL.md) goes from concept art to a rigged R15 character in nine steps. Tested so far on one full blocky R15 character. See its [honest limits](skills/roblox-anime-character/README.md#honest-limits). |
 | Clothes and heads for blocky Roblox characters | [Roblox anime wardrobe](skills/roblox-anime-wardrobe/SKILL.md) |
@@ -48,6 +49,14 @@ This one is made for Claude Code. Copy four folders into your Claude skills fold
 It asks which bodies, what is in the hands, whether somebody gets hit and how long it should be. Then it shows you twelve drawn key poses, and you change what you don't like before anything is animated.
 
 What was tested: six finished moves were made this way and played in Roblox Studio and Unreal 5.8. The packed skill has not been run from the first sentence to the last frame yet. The [README](skills/prompt-to-animation/README.md) covers setup and limits.
+
+## Try Yoru Game SFX
+
+Ask Codex to install `skills/yoru-game-sfx` from `yorusd1/yoruskills`. Bring a recording or describe what the player does.
+
+> Use $yoru-game-sfx to plan a wind attack. With my eyes closed I want to hear the pull, the launch, a sustained rush, a hit or miss, and the air settling. Show me the cue list before generating anything.
+
+The [cue guide](skills/yoru-game-sfx/references/cues.md) covers short taps, long holds, changing surfaces and editor handoffs. The skill works with your preferred sound tools and includes no audio files.
 
 ## Try Yoru Game GUI
 

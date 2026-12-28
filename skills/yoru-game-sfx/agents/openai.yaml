@@ -1,0 +1,4 @@
+interface:
+  display_name: "Yoru Game SFX"
+  short_description: "Design and test layered sound effects for games"
+  default_prompt: "Use $yoru-game-sfx to design a held energy beam and test whether I can hear when it hits, misses and stops."

@@ -1,9 +1,10 @@
 # Sources and licenses
 
-This collection contains 27 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
+This collection contains 28 individually packaged skills. Links below identify the upstream revisions used. Each third-party folder includes its license. Local adaptations remain subject to the applicable upstream terms.
 
 | Included folders | Pinned upstream source | License and packaging |
 | --- | --- | --- |
+| `yoru-game-sfx` | Yoru’s own local skill | Original sound design workflow, cue guide and agent metadata. The optional [ElevenLabs game-sfx CLI](https://github.com/Latrodect/elevenlabs-game-sfx) is linked separately. No audio, third-party code or game files are bundled. |
 | `yoru-game-gui` | Yoru’s own local skill | Original game interface workflow, offline practice menu, prompt builder and optional Google image helper. The package includes no API keys or showcase game files. |
 | `video-model-to-editable-animation` | Yoru’s own local skill | Original overlay and keyframing workflow, rig and combat guides, eleven scripts (checks, R6 limbs, reading drawn key frames) and their tests. Keyframe Coach is optional and has its own folder here. No footage, rigs, game files or third-party models are included. |
 | `prompt-to-animation` | Yoru’s own local skill | Original workflow and five Blender scripts. It calls scripts of `video-model-to-editable-animation`, `video-to-roblox-mocap` and `keyframe-coach`. No mannequin, rig, drawn sheet, animation or API key is included. |
