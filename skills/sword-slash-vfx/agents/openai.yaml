@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sword Slash VFX"
+  short_description: "Build blade-driven elemental slashes in Niagara"
+  default_prompt: "Use $sword-slash-vfx to build a layered elemental slash from my sword and swing."

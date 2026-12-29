@@ -22,6 +22,7 @@ A collection of Codex skills for building game assets in Blender and ZBrush and 
 | Editable Blender keyframes from a video reference, a generated performance or key frames drawn by an image model, including realistic rigs and Roblox R15 and R6 | [Video to Editable Animation](skills/video-model-to-editable-animation/SKILL.md) uses a dressed overlay and checks legs, grips, contacts and timing. [Watch the workflow](https://youtu.be/ELTRgqyuwe4?t=373) |
 | Animation from a video (a clip, a YouTube link or an AI-generated one) on Roblox R15 and R6 or the UE5 mannequin, with held weapons | [Video to Roblox mocap](skills/video-to-roblox-mocap/SKILL.md), which includes keyframe-coach |
 | Stylized effects from concept art | [Stylized Niagara VFX](skills/stylized-niagara-vfx/SKILL.md) for Unreal Engine, with an [offline motion comparison viewer](skills/stylized-niagara-vfx/references/review.md) |
+| A sword slash that follows your blade from guard to tip | [Sword Slash VFX](skills/sword-slash-vfx/SKILL.md) builds an elemental trail in Unreal Niagara and checks each marked cut. |
 | A finished Niagara effect in Roblox Studio | [Niagara to Roblox](skills/niagara-to-roblox/SKILL.md) records each layer, rebuilds it with meshes and sprites, and compares both versions from matching cameras. |
 
 ## Installation
@@ -81,6 +82,14 @@ Ask Codex to install `skills/stylized-niagara-vfx` from `yorusd1/yoruskills`. At
 > Use $stylized-niagara-vfx to build a ring of wind that skips across water twice. Mark both splash points first. Show me the result from the side and from behind the player.
 
 The optional [overlay tool](skills/stylized-niagara-vfx/references/review.md) needs Python 3, NumPy and OpenCV with video and WebP support. Its generated HTML contains the art and video frames you supply. Keep the review private unless you have permission to share those assets.
+
+## Try Sword Slash VFX
+
+Ask Codex to install `skills/sword-slash-vfx` from `yorusd1/yoruskills`. Supply a Blender scene with the sword equipped or a timed transform file and the blade’s cutting edge. Mark the strike windows so the trail stays off during wind-up.
+
+> Use $sword-slash-vfx on my three-cut combo. Give it dark lightning with violet flashes. Keep the camera still and check the blade at each strike.
+
+The [setup guide](skills/sword-slash-vfx/README.md) includes an offline test swing and instructions for Unreal Engine 5.8. The skill generates its own textures and can use compatible maps from your local project.
 
 ## Try Niagara to Roblox
 
