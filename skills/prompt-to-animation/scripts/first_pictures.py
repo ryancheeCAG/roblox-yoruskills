@@ -20,15 +20,15 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from body_points import Body, CHAIN, find_rig, load_map, meshes_of, options
 
-BLUE, ORANGE, GREY, PINK, PEARL, DARK = (.157, .804, .91), (.98, .667, .176), (.72, .72, .745), (.933, .259, .729), (.953, .953, .941), (.07, .075, .09)
+BLUE, ORANGE, GREY, PINK, PEARL, DARK, STEEL = (.157, .804, .91), (.98, .667, .176), (.72, .72, .745), (.933, .259, .729), (.953, .953, .941), (.07, .075, .09), (.36, .38, .42)
 FLOOR = (.955, .955, .948)
 lin = lambda c: tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c)
 
 
-def paint(arm, body):
-    """Left limbs blue, right limbs orange, the rest grey, by the bone that carries each face."""
+def paint(arm, body, held=()):
+    """Left limbs blue, right limbs orange, the rest grey, by the bone that carries each face. What a hand holds is dark steel, or it reads as a part of the arm."""
     mats = {}
-    for k, c in (("L", BLUE), ("R", ORANGE), ("M", GREY)):
+    for k, c in (("L", BLUE), ("R", ORANGE), ("M", GREY), ("W", STEEL)):
         m = bpy.data.materials.new("first pictures " + k)
         m.use_nodes = True
         p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
@@ -48,16 +48,18 @@ def paint(arm, body):
             V = np.array([v.co for v in me.vertices])
             m = (V.max(0) + V.min(0)) / 2
             me.vertices.foreach_set("co", (m + (V - m) * (1 - .0012 * (i % 6))).astype(np.float32).ravel())
-        if o.parent == arm and o.parent_type == "BONE":
+        if o.name in held:
+            who = ["W"] * len(me.polygons)
+        elif o.parent == arm and o.parent_type == "BONE":
             who = [side.get(o.parent_bone, "M")] * len(me.polygons)
         else:
             names = {g.index: g.name for g in o.vertex_groups}
             top = [side.get(names.get(max(v.groups, key=lambda g: g.weight).group), "M") if v.groups else "M" for v in me.vertices]
             who = [max(set(q), key=q.count) for q in ([top[i] for i in p.vertices] for p in me.polygons)]
         me.materials.clear()
-        for k in "LRM":
+        for k in "LRMW":
             me.materials.append(mats[k])
-        me.polygons.foreach_set("material_index", ["LRM".index(k) for k in who])
+        me.polygons.foreach_set("material_index", ["LRMW".index(k) for k in who])
 
 
 def weapon_marks(o, opt, hand):
@@ -169,13 +171,13 @@ def main():
     arm, roles = find_rig(o.get("rig"), load_map(o))
     sc = bpy.context.scene
     B = Body(arm, roles)
-    paint(arm, B)
     keep = set(meshes_of(arm))
     if o.get("weapon") and o["weapon"] not in bpy.data.objects:
         raise SystemExit("There is no object called %s in this file. Hang the weapon from a hand first: hold_weapon.py does it." % o["weapon"])
     gun = bpy.data.objects[o["weapon"]] if o.get("weapon") else None
     if gun:
         keep |= {gun, *gun.children_recursive}
+    paint(arm, B, {x.name for x in ([gun, *gun.children_recursive] if gun else [])})
     for x in bpy.data.objects:                                         # nothing else in the picture
         if x.type not in ("ARMATURE", "EMPTY") and x not in keep:
             x.hide_render = True
@@ -233,6 +235,8 @@ def main():
     J, marks = scene_now(o.get("frame", sc.frame_current))
     P = np.array(list(J.values()) + list(marks))
     info = dict(units="the scene's own", space={k: [round(float(x), 4) for x in p] for k, p in J.items()}, weapon=[[round(float(x), 4) for x in p] for p in marks], views={})
+    if B.edges:                                                        # feet of one piece: the front and the back edge of each sole
+        info["edges"] = {x: [[round(float(q), 4) for q in B.place(B.at["toe" + x][0], p)] for p in e] for x, e in B.edges.items()}
     for name in o.get("views", "front,three,side").split(","):
         az, el = VIEWS[name][0] + face, VIEWS[name][1]
         v = View(az, el, (0, 0, 0), tall, H, H)

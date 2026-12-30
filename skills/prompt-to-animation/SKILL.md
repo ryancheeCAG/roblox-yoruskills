@@ -1,6 +1,6 @@
 ---
 name: prompt-to-animation
-description: Make a game animation from one sentence, with no mocap and no video to trace, for Roblox R15, Roblox R6 and Unreal's mannequin. An image model draws twelve key poses on your own body with colored joint points, Claude reads the points, poses the rig, keys everything between by hand in Blender, checks every joint and works R6 out from the finished R15. Use when someone wants a sword combo, martial arts, a gun move, a kick, a dodge or any other move made from a description or a picture, wants the same move on several bodies, or says "animate this" without having footage. Not for turning a video into animation (use video-to-roblox-mocap).
+description: Make a game animation from one sentence, with no mocap and no video to trace, for Roblox R15, Roblox R6 and Unreal's mannequin. An image model draws twelve key poses on your own body with colored joint points, Claude reads the points, poses the rig, keys everything between by hand in Blender, checks every joint and works R6 out from the finished R15. Use when someone wants a sword combo, martial arts, a gun move, a kick, a dodge or any other move made from a description or a picture, a fight in which somebody is really hit, a whole movement set, weapon holds or first-person swings, or new animations for a game that has some, wants the same move on several bodies, or says "animate this" without having footage. Not for turning a video into animation (use video-to-roblox-mocap).
 ---
 
 # Prompt to animation
@@ -21,18 +21,35 @@ The scripts, step by step (`HERE` is this skill's `scripts` folder, `EDIT` the f
 |---|---|---|
 | 1 | `blender ... -P HERE/make_person.py -- person.blend` | A plain jointed person with human proportions, to draw from and to pose on. Not needed if you have Unreal's mannequin |
 | 1 | `blender ... --python MOCAP/scripts/make_rigs.py -- MOCAP/assets/rig_spec.json plain-rigs.blend` | The plain R15 and R6 |
-| 1 | `blender ... person.blend -P HERE/hold_weapon.py -- person.blend` | Puts a plain stand-in sword in the right hand, or your own model with `--object NAME`. Skip it for empty hands. Run it on `plain-rigs.blend` too |
+| 1 | `blender ... person.blend -P HERE/hold_weapon.py -- person.blend` | Puts a plain stand-in sword in the right hand, or your own model with `--object NAME`. `--sizes pommel,guard,tip` gives the stand-in the lengths of the real weapon. Skip it for empty hands. Run it on `plain-rigs.blend` too |
 | 1 | `blender ... person.blend -P HERE/first_pictures.py -- pictures --weapon Sword` | Front, three-quarter and side with joint points, lines and the weapon's pink points, plus `figure.json` with the limb lengths. Leave `--weapon` off for empty hands |
 | 4 | `python EDIT/scripts/read_key_sheet.py sheet.png 4 3 --weapon` | Finds the colored points on the sheet and names the joints. Look at the picture it writes, every time |
 | 4 | `python EDIT/scripts/lift_points.py sheet.points.json figure.json sheet.joints.json` | Turns flat points and real limb lengths into joints in space |
 | 4 | `blender ... person.blend -P HERE/pose_from_points.py -- sheet.joints.json poses.blend --points sheet.points.json --weapon Sword` | Turns the rig's bones until it stands like that, keeps standing feet on one spot, keys the twelve poses. What you decide for each pose is in `sheet.plan.json` |
+| 4 | `python HERE/write_poses.py poses.json pictures/joints.json poses.joints.json` | A pose in numbers instead of a drawing: the two extremes you send along, a cell the drawing got wrong. With `--read` the other way round: the drawn sheet as numbers you can correct |
 | 4 | `blender ... poses.blend -P HERE/first_pictures.py -- check --weapon Sword --frames 0,20,40` | One picture of these frames, to lay beside the drawn sheet |
 | 4, 8 | `blender ... poses.blend -P EDIT/scripts/human_limits.py --` | Every joint, every frame: could a person do this? |
+| 5 | your own small file with `from move_keys import Move` | Everything between the drawn poses, in the words of a body: turn the chest, stand on this spot, step, cut on one plane, tremble. The top of `move_keys.py` says every word it knows. `pose_from_points.py` then puts the result on the rig |
+| 5 | `blender ... take.blend -P HERE/flight_check.py -- --air 40:66` | In the air: does the body follow one falling curve? `--fix new.blend` puts it right |
+| 5 | `blender ... take.blend -P HERE/thin_keys.py -- thin.blend` | Few keys instead of one on every frame, held between the frames too |
 | 7 | `blender ... take.blend -P EDIT/scripts/r6_follow.py -- "take - R6.blend"` | Makes the R6 from the finished R15 |
+| 8 | `blender ... take.blend -P HERE/strike_side.py -- --object Sword --hits 24,61` | Does the edge, the flat face or the point go first in every hit? |
+| 8 | `blender ... first.blend -P HERE/together.py -- scene.blend --add second.blend=180,0,-7` | Two bodies, each made in a file of its own, in one scene: turned by so many degrees and moved there. For the next line and for the film |
+| 8 | `blender ... take.blend -P HERE/through_check.py -- --weapon Sword=RightHand` | What goes through what: the blade through a body, a forearm through a chest, one body through the other, a foot through the floor |
 | 8 | `blender ... take.blend -P EDIT/scripts/twitch_check.py --` | Snaps, flicks and wobbles, also between the frames |
-| 8 | `anatomy_check.py`, `leg_surfaces.py`, `grip_check.py` in `EDIT/scripts` | Parts inside each other, legs, the weapon in the hand |
+| 8 | `anatomy_check.py`, `leg_surfaces.py`, `grip_check.py` in `EDIT/scripts` | Limbs, legs and the weapon in the hand, for bodies that aren't made of blocks |
 
-`EDIT/references/source-pictures.md` has the long version of steps 1 to 5 with our numbers. Read it before step 1.
+`body_points.py` in `HERE` is what the others share. `EDIT/references/source-pictures.md` has the long version of steps 1 to 5 with our numbers. Read it before step 1.
+
+**Then the page that fits the job.** The steps below make one move. These pages say what changes:
+
+| The job | Read first |
+|---|---|
+| Somebody or something is hit, two bodies, a blow in the air | `references/fights.md` |
+| Walk, run, dash, jump, roll, vault, climb: moves a player strings together | `references/movement-set.md` |
+| How a body stands, aims and runs with a weapon; swings in first person | `references/weapon-holds.md` |
+| New animations for a game that already has some | `references/into-a-game.md` |
+| A film of it, or a game's effects on it | `references/films-and-effects.md` |
 
 ## Ask first, in one go
 
@@ -55,7 +72,7 @@ Skip what the request already answers. Never guess the first three.
 **Show the extremes you want.** An image model draws careful, half-hearted poses. Pose the body once at its furthest wound up and once at its furthest stretched out, and send those two pictures along.
 
 ### 2. The timing
-Write the move down as twelve moments before anything is drawn, each with its time. Learn the timing from good clips, picture by picture: how long the wind-up, how many frames the strike, how long the end pose stands. Take the numbers, never the move. What worked at 60 frames a second:
+Write the move down as twelve moments before anything is drawn, each with its time. Beside them the **list of touches:** which hand, foot or blade, on what, from which frame to which. The checks and the effects hang on that list. Learn the timing from good clips, picture by picture: how long the wind-up, how many frames the strike, how long the end pose stands. Take the numbers, never the move. What worked at 60 frames a second:
 
 | Part | Frames |
 |---|---|
@@ -72,6 +89,8 @@ Ask for **one sheet with twelve cells**, four across and three down, at 4K, the 
 
 Never ask for the frames in between. About half of the ones we got were unusable.
 
+**The drawing carries the move.** When a cell doesn't work, have it drawn again with clearer words. Posing it by hand instead gives you the stiff move you had before. Ask only for poses the target can take: two hands on a short handle at the belt can be drawn, but not reached by a block body.
+
 **Stop here and show the sheet.** Ask which poses to change. Redrawing one costs less than animating it.
 
 ### 4. Onto the body
@@ -84,17 +103,27 @@ Never ask for the frames in between. About half of the ones we got were unusable
 For R15 run step 3 again on `plain-rigs.blend` with the same `sheet.joints.json` and a plan of its own (`--plan r15.plan.json`): it keeps the directions of the limbs and scales the steps to the shorter legs.
 
 ### 5. Everything in between
-Blocked poses alone are a slide show. Key the rest by hand:
+Blocked poses alone are a slide show. Key the rest by hand. The quickest way we know is one small file for each body with `move_keys.py`: you write `m.body(98, chest=(-104, -4, -10))`, `m.stand("L", 11, 207, (.6, 1.7, -4))` or `m.cut(...)`, change a number, and thirty seconds later the whole move stands on the rig again and is checked. Keep that file: it is the move, and the next one starts from it.
 
 - **Order:** hips, chest, shoulder, elbow, hand, tip of the weapon. Each a little after the one before.
 - **Charge every big hit.** This is what makes it strong. Our first straight punches took the fist 1 to 3 studs from furthest back to stretched out, and they looked weak. The charged ones take it 5 on the R15. The fist goes a whole arm behind the shoulder, hips and chest turn away, the weight sits on the back leg, the other arm points at the target. Hold it. Then go.
 - **A fist flies, it doesn't fold.** From behind the shoulder it goes down past the hip, under the shoulder and straight at the target, and the elbow opens on the way.
 - **The hit stands still for a moment.** Nothing is frozen, it drifts.
-- **One clean curve** for the tip of the weapon through each cut.
-- As few keys as hold the motion, so the curves stay editable. Blender's graph editor thins them out (Key > Density > Decimate, set to Allowed Change); run `twitch_check.py` after it.
+- **One clean curve** for the tip of the weapon through each cut, and **the damaging side goes first:** the edge of a sword, the flat face of a hammer, the point of a spear. Turn the weapon in the fist during the wind-up until it does.
+- **In the air nobody steers.** The weighted middle of the body falls on one curve from the last push to the landing. `flight_check.py` measures it and can put it right.
+- **The hardest seconds first,** finished, from two sides. The easy parts wait.
+- As few keys as hold the motion, so the curves stay editable. `thin_keys.py` thins them out and says how far it is off; run `twitch_check.py` after it.
 
 ### 6. Every body its own fit
 Same moments, same frame numbers, its own keys. A block body stands and steps wider, or its arms end up in its chest. The mannequin has longer legs and walks further. A fist on the floor lies in line with its forearm, not with the chest.
+
+What an R15 body can't do like a person, and what the scripts do about it:
+
+- **A stretched arm is shorter than its parts,** 1.57 studs and not 1.64: the shoulder joint sits at the inside of the arm block. `reach` 1 already means the real one.
+- **An elbow is one hinge.** Pushed sideways to reach a point it looks broken. Say where the elbow points and let the hand end where it can.
+- **The foot is one stiff block.** It can't stand on its ball: when the heel comes up it tips over its front edge, and a landing heel over its back edge. Tipped over the ball, the edge is in the floor.
+- **A thigh goes into the belly** when the two fold together past a right angle: about 0.2 studs deep at 100 degrees, 0.3 at 110, 0.65 at 140. A body that folds over a blow bends at the waist and pushes the hips back; the thighs stay under it.
+- **A guard with both fists up** puts the forearms in the chest. Fists a little further out and ahead, elbows out to the side.
 
 ### 7. R6 last
 Work it out from the **finished** R15 with `r6_follow.py`. The top of each arm and leg stands in for the elbow and the knee:
@@ -113,9 +142,12 @@ On the **saved and reopened** file, on every frame of every body, before anyone 
 
 1. `human_limits.py`: is this a pose a person can do? Repair from the hips outward, never only the joint it names.
 2. `twitch_check.py`: does anything snap, flick or wobble?
-3. Parts inside each other (`anatomy_check.py`, `leg_surfaces.py`), the weapon fixed in the hand (`grip_check.py`, on the file as `reopen_action.py --armed` opens it), feet through the floor or sliding (the audit of `keyframe-coach`).
-4. Every hit reaches the target.
-5. R6 on its own: the last lines of `r6_follow.py` say how high a standing foot still hangs, which blocks flick and which ones point sideways.
+3. Parts inside each other: `through_check.py` on the plain body, and for a mannequin or a dressed character also `anatomy_check.py` and `leg_surfaces.py`. The weapon fixed in the hand (`grip_check.py`, on the file as `reopen_action.py --armed` opens it), feet through the floor or sliding (the audit of `keyframe-coach`).
+4. Every hit reaches the target, and `strike_side.py` says the damaging side goes first.
+5. `flight_check.py` on every flight.
+6. R6 on its own: the last lines of `r6_follow.py` say how high a standing foot still hangs, which blocks flick and which ones point sideways.
+
+Write a check of your own for whatever went wrong twice, and try it on something broken first. One that can't fail says nothing.
 
 ### 9. Look at it
 Render it at full speed and watch it, from the side and from the game's camera. **No check knows whether a move feels right.** Ours passed a punch that had no charge at all. Show it to the person, ask what feels weak, and go back to step 5.

@@ -8,7 +8,8 @@ spot, and keys the poses at their frames. The keys hold still until the next one
     --marks "0,0,-.2; 0,0,.05; 0,0,.9"             near end, guard, far end in the weapon's own space. Without it: the two ends of its longest side
     --rig NAME   --map bones.json   --every 20     the armature, its bone names, frames between two poses in the first guess
 
-sheet.joints.json comes from lift_points.py: make figure.json from the same rig (first_pictures.py), or the limbs don't fit.
+sheet.joints.json comes from lift_points.py: make figure.json from the same rig (first_pictures.py), or the limbs don't fit. Or it comes from
+write_poses.py and move_keys.py: then every turn is said exactly and nothing is guessed, and a move with every frame gets ordinary keys, not held ones.
 
 The plan, by cell number:
   "frame": 36                      where the pose goes
@@ -27,6 +28,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from body_points import Body, find_rig, load_map, options, orth, unit
+from write_poses import as_far, hinge
 
 Z = np.array([0, 0, 1.0])
 
@@ -140,6 +142,7 @@ def main():
     if gun:
         px = json.load(open(o["points"], encoding="utf-8"))["cells"] if o.get("points") else []
         blade = {str(i + 1): c["points"].get("weapon") for i, c in enumerate(px)}
+        blade = {k: [w[q] for q in ("pommel", "butt", "guard", "tip", "muzzle") if w.get(q)] if isinstance(w, dict) else w for k, w in blade.items()}
         blade = {i: [v[q] for q in ("pommel", "guard", "tip") if v.get(q)] if isinstance(v, dict) else v for i, v in blade.items()}
         P = gun
         while P and not (P.parent == arm and P.parent_type == "BONE"):
@@ -158,6 +161,7 @@ def main():
             a[k], b[k] = c[:, k].min(), c[:, k].max()
             q = [a, b]
         marks = [M[:3, :3] @ p + M[:3, 3] for p in q]
+        edge0 = M[:3, :3] @ np.array([0, 0, -1.0])                     # the damaging side at rest: -Z of the weapon
         if len(marks) == 2 and np.linalg.norm(marks[0] - at("wrist" + held)) > np.linalg.norm(marks[1] - at("wrist" + held)):
             marks = marks[::-1]
     order = []                                                         # every bone after its parent
@@ -171,12 +175,14 @@ def main():
     arm.animation_data_create()
     act = bpy.data.actions.new(arm.name + " key poses")
     arm.animation_data.action = act
-    frames = []
+    frames, rolled = [], [0.0, 0.0]
+    near = lambda a, b: a + 360 * round((b - a) / 360)                 # the same angle, told so that it goes on from the last one
     for k in sorted(cells, key=int):
         c = plan.get(k, {"skip": True})
         if c.get("skip"):
             continue
         J = {j: IN @ (np.array(p) * k_len / B.scale) for j, p in cells[k]["joints"].items()}
+        X = cells[k].get("exact")                                      # said in numbers (write_poses.py, move_keys.py), not read from a picture
         d = lambda i, j, other: J[i] - J[j] if i in J and j in J else other
         gone = [j for j in B.at if j not in J and j[:4] not in ("hips", "hand", "ches", "wais")]
         if gone:
@@ -185,6 +191,8 @@ def main():
         rest_trunk = frame(at("neck") - at("hips"), B.left)
         hips = frame(d("chest", "hips", d("neck", "hips", B.up)), d("hipL", "hipR", B.left)) @ rest_trunk.T
         chest = frame(d("neck", "chest", d("neck", "hips", B.up)), d("shoulderL", "shoulderR", d("hipL", "hipR", B.left))) @ frame(at("neck") - at("chest"), B.left).T
+        if X:
+            hips, chest = (IN @ np.array(X["turns"][q]) @ IN.T for q in ("hips", "chest"))
         R[B.hips] = hips
         for i, b in enumerate(B.spine):
             R[b] = part(chest @ hips.T, (i + 1) / len(B.spine)) @ hips
@@ -193,7 +201,7 @@ def main():
         side = math.degrees(math.atan2(np.cross(orth(seen, B.up), orth(look, B.up)) @ B.up, orth(seen, B.up) @ orth(look, B.up)))
         side = max(-65.0, min(65.0, side))
         up = unit(unit(d("head", "neck", B.up)) + .6 * (chest @ B.up))
-        R[roles["head"]] = frame(up, turn(B.up, side) @ (chest @ B.left)) @ frame(B.up, B.left).T
+        R[roles["head"]] = IN @ np.array(X["turns"]["head"]) @ IN.T if X else frame(up, turn(B.up, side) @ (chest @ B.left)) @ frame(B.up, B.left).T
         if roles.get("neck"):
             R[roles["neck"]] = part(R[roles["head"]] @ chest.T, .5) @ chest
 
@@ -201,14 +209,16 @@ def main():
             """Two parts that fold on a hinge: aim both, and turn them about their own line so that the hinge lies as it bends."""
             u0, f0 = at(mid + x) - at(upper + x), at(last + x) - at(mid + x)
             u1, f1 = d(mid + x, upper + x, base @ u0), d(last + x, mid + x, base @ f0)
-            return aim(u0, f0, u1, f1, base, fold0, bend_way)
+            return aim(u0, f0, u1, f1, base, fold0, bend_way, IN @ np.array(X["pole"][mid + x]) if X else None)
 
-        def aim(u0, f0, u1, f1, base, fold0, bend_way):
+        def aim(u0, f0, u1, f1, base, fold0, bend_way, pole=None):
             h0 = np.cross(unit(u0), orth(fold0, unit(u0)))
             carried = least(base @ u0, u1) @ base @ h0                 # where the hinge goes when nothing twists
             h1 = np.cross(unit(u1), unit(f1))
             s = np.linalg.norm(h1)
-            if s > .12:
+            if pole is not None:                                       # the way the joint points is known: no guess where the limb is nearly straight
+                h1 = unit(np.cross(unit(u1), -pole))
+            elif s > .12:
                 h1 = h1 / s * bend_way
                 t = min(1, (s - .12) / .35)
                 h1 = unit(t * h1 + (1 - t) * unit(carried)) if h1 @ carried > -.2 or t > .6 else unit(carried)
@@ -218,27 +228,49 @@ def main():
         for x in "LR":
             S = "." + x
             ua, fa = limb(x, "shoulder", None, None, "elbow", "wrist", chest, B.fwd, 1.0)
+            u0, f0, to = at("elbow" + x) - at("shoulder" + x), at("wrist" + x) - at("elbow" + x), d("wrist" + x, "shoulder" + x, None)
+            line = unit(np.cross(f0, B.fwd))
+            if X and "arms" in X:
+                ua, fa = (IN @ np.array(M) @ IN.T for M in X["arms"][x])
+            elif abs(u0 @ line) > .15 * np.linalg.norm(u0) and to is not None:       # a block body: its straight arm isn't a straight line through the joints
+                if "elbow" + x in J:
+                    to = as_far(to, sum(np.linalg.norm(J[a + x] - J[b + x]) for a, b in (("elbow", "shoulder"), ("wrist", "elbow"))), u0, f0, B.fwd)
+                back, elbow = least(chest @ (u0 + f0), to) @ chest @ -B.fwd, orth(d("elbow" + x, "shoulder" + x, chest @ u0), unit(to))
+                far = min(1, np.linalg.norm(elbow) / np.linalg.norm(u0) / .4)
+                ua, fa, *_ = hinge(u0, f0, to, unit(elbow) * far + unit(orth(back, unit(to))) * (1 - far), B.fwd)
             R[roles["upperarm" + S]], R[roles["lowerarm" + S]] = ua, fa
             h0 = at("hand" + x) - at("wrist" + x)
             R[roles["hand" + S]] = part(least(fa @ h0, d("hand" + x, "wrist" + x, fa @ h0)), .7) @ fa
-            if gun and x == held and blade.get(k) and len(blade[k]) > 1:
-                P = np.array(blade[k][-2:], float)
-                v = (P[1] - P[0]) * [1, -1] / (sheet["pixels_a_unit"] * cells[k]["size"]) * k_len / B.scale
+            said = cells[k].get("blade")                               # written in numbers (write_poses.py) instead of drawn
+            if gun and x == held and (said or blade.get(k) and len(blade[k]) > 1):
                 L = np.linalg.norm(marks[-1] - marks[-2])
-                deep = math.sqrt(max(L * L - v @ v, 0)) * (1 if c.get("blade") == "near" else -1 if c.get("blade") == "far" else 0)
-                want = IN @ (right * v[0] + upv * v[1] + to * deep)
+                if said:
+                    want = IN @ (unit(np.array(said, float)) * L)
+                else:
+                    P = np.array(blade[k][-2:], float)
+                    v = (P[1] - P[0]) * [1, -1] / (sheet["pixels_a_unit"] * cells[k]["size"]) * k_len / B.scale
+                    deep = math.sqrt(max(L * L - v @ v, 0)) * (1 if c.get("blade") == "near" else -1 if c.get("blade") == "far" else 0)
+                    want = IN @ (right * v[0] + upv * v[1] + to * deep)
                 have = R[roles["hand" + S]] @ (marks[-1] - marks[-2])
                 T = least(have, want)
+                e = cells[k].get("edge")                               # where the damaging side looks, and how much that counts just now
+                if e:
+                    now = T @ R[roles["hand" + S]] @ edge0
+                    a = orth(now, unit(want)), orth(IN @ np.array(e[:3], float), unit(want))
+                    rolled[0] = near(math.degrees(math.atan2(np.cross(*a) @ unit(want), a[0] @ a[1])), rolled[0])
+                    T = turn(want, e[3] * rolled[0]) @ T
+                else:
+                    rolled[0] = 0.0
                 q = Matrix(T.tolist()).to_quaternion()                 # what turns about the forearm's own line belongs into the forearm
                 ax = unit(fa @ (at("wrist" + x) - at("elbow" + x)))
                 roll = 2 * math.degrees(math.atan2(np.array(q.axis) @ ax * math.sin(q.angle / 2), math.cos(q.angle / 2)))
-                roll = (roll + 180) % 360 - 180
+                roll = rolled[1] = near(roll, rolled[1] if e else 0.0)
                 R[roles["lowerarm" + S]] = turn(ax, max(-80, min(80, .8 * roll))) @ fa
                 R[roles["hand" + S]] = T @ R[roles["hand" + S]]
         # where the hips are: held by the feet that stand
         A = {x: hips @ (at("hip" + x) - at("hips")) for x in "LR"}     # hip joints seen from the hips
         spots, feet = {}, {}
-        for x, s in c.get("stand", {}).items():
+        for x, s in ({} if X else c.get("stand", {})).items():
             tw = turn(B.up, s[2])
             heel = float(c.get("heel", {}).get(x, 0))
             way = tw @ B.fwd
@@ -248,7 +280,8 @@ def main():
                 heel = max(heel, min(85.0, lean - 30))
             F = tw @ turn(B.left, heel)                                # toes stay, the heel comes up
             ball = IN @ (np.array([s[0], s[1], 0.0]) / B.scale) + B.up * (at("toe" + x) @ B.up)
-            feet[x], spots[x] = F, ball - F @ (at("toe" + x) - at("ankle" + x))
+            edge = B.edges[x][0] if x in B.edges and heel > 0 else at("toe" + x)       # a foot of one piece tips over its front edge
+            feet[x], spots[x] = F, ball + tw @ (edge - at("toe" + x)) - F @ (edge - at("ankle" + x))
         if spots:
             want = {x: spots[x] - A[x] - (d("kneeL".replace("L", x), "hip" + x, -B.up) + d("ankle" + x, "knee" + x, -B.up)) for x in spots}
             H = np.mean(list(want.values()), 0)
@@ -265,7 +298,7 @@ def main():
                     break
         else:
             p = c.get("hips")
-            H = IN @ (np.array(p) / B.scale) if p else at("hips") * 1.0
+            H = IN @ (np.array([p[0], p[1], p[2] if len(p) > 2 else 0]) / B.scale) if p else at("hips") * 1.0
             low = min((H + J[j]) @ B.up for j in ("toeL", "toeR", "ankleL", "ankleR") if j in J)
             if not p:
                 H = H + B.up * (B.floor + .06 * B.height - low)
@@ -284,10 +317,10 @@ def main():
                 ca = np.clip((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)
                 u1 = (n * ca + pole * math.sqrt(1 - ca * ca)) * l1
                 f1 = n * D - u1
-            t, s = aim(u0, f0, u1, f1, hips, -B.fwd, 1.0)
+            t, s = aim(u0, f0, u1, f1, hips, -B.fwd, 1.0, IN @ np.array(X["pole"]["knee" + x]) if X else None)
             R[roles["thigh" + S]], R[roles["shin" + S]] = t, s
             h0 = at("toe" + x) - at("ankle" + x)
-            R[roles["foot" + S]] = feet[x] if x in feet else least(s @ h0, d("toe" + x, "ankle" + x, s @ h0)) @ s
+            R[roles["foot" + S]] = IN @ np.array(X["feet"][x]) @ IN.T if X else feet[x] if x in feet else least(s @ h0, d("toe" + x, "ankle" + x, s @ h0)) @ s
         # onto the bones, parents first
         pose = {}
         for b in order:
@@ -321,11 +354,13 @@ def main():
         curves = anim_utils.action_get_channelbag_for_slot(act, arm.animation_data.action_slot).fcurves
     except AttributeError:
         curves = act.fcurves
+    whole = len(frames) > 3 and all(b[1] - a[1] == 1 for a, b in zip(frames, frames[1:]))       # a move, not a slide show
     for f in curves:
         for p in f.keyframe_points:
-            p.interpolation = "CONSTANT"
+            p.interpolation = "BEZIER" if whole else "CONSTANT"
     sc = bpy.context.scene
-    sc.frame_start, sc.frame_end = min(f for _, f, *_ in frames), max(f for _, f, *_ in frames) + 20
+    sc.frame_start, sc.frame_end = min(f for _, f, *_ in frames), max(f for _, f, *_ in frames) + (0 if whole else 20)
+    worst = (0, 0, "")
     for k, f, J, H in frames:                                          # how far the rig is from the drawing, and from the floor
         sc.frame_set(f)
         now, off = {j: np.array(arm.matrix_world.inverted() @ Vector(p)) for j, p in B.now().items()}, {}
@@ -333,9 +368,15 @@ def main():
             if a in J and b in J:
                 off[name] = math.degrees(math.acos(max(-1, min(1, float(unit(now[a] - now[b]) @ unit(J[a] - J[b]))))))
         bad = sorted(off, key=off.get)[::-1][:3]
+        if whole:
+            worst = max(worst, (off[bad[0]], f, bad[0]))
+            continue
         print(f"POSE {k} at {f}: its limbs point {np.mean(list(off.values())):.0f} degrees away from the drawing on average; most: " + ", ".join(f"{j} {off[j]:.0f}" for j in bad), flush=True)
     sc.frame_set(sc.frame_start)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(w[1]))
+    if whole:
+        print(f"SAVED {w[1]}: {len(frames)} frames, keyed on every one; no limb more than {worst[0]:.1f} degrees from what was written ({worst[2]} at {worst[1]}). thin_keys.py comes last", flush=True)
+        return
     print("SAVED", w[1], len(frames), "poses; now look at them beside the drawing, then human_limits.py", flush=True)
 
 

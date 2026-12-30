@@ -134,6 +134,21 @@ def chain(s0, l0, S, L, names, H, keep=80, gap=.30):
     return paths
 
 
+def near_to_far(pts, hands):
+    """The points of a weapon in one order: from the end by the hand (pommel, butt) to the far end (tip, muzzle)."""
+    if len(pts) < 2:
+        return [list(p) for p in pts]
+    P = np.array([p[:2] for p in pts], float)
+    way = np.linalg.svd(P - P.mean(0))[2][0]
+    P = P[np.argsort(P @ way)]
+    hands = [np.array(h[:2], float) for h in hands]
+    if hands:
+        h = min(hands, key=lambda h: min(np.linalg.norm(P - h, axis=1)))
+        if np.linalg.norm(P[0] - h) > np.linalg.norm(P[-1] - h):
+            P = P[::-1]
+    return P.tolist()
+
+
 def read(lab, r0, H, weapon=0, D=None):
     """Names every joint of one cell. H: the standing height in pixels."""
     D = D or discs(lab, r0)
@@ -196,7 +211,7 @@ def read(lab, r0, H, weapon=0, D=None):
         if len(C) > len(used):
             sure["left over " + s] = [[round(C[j][1]), round(C[j][2])] for j in range(len(C)) if j not in used]
     if weapon:
-        got["weapon"] = [c[1:3] for c in D if c[0] == "W"]
+        got["weapon"] = near_to_far([c[1:3] for c in D if c[0] == "W"], [got[h] for h in ("handL", "handR", "wristL", "wristR") if h in got])
     return got, sure, D
 
 

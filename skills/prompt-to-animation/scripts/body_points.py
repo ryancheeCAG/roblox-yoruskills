@@ -115,6 +115,7 @@ class Body:
             s.at["waist"] = (s.spine[0], s.at["hips"][1] * .8 + neck * .2)
         h = parts.get(roles["head"])
         put("head", roles["head"], H("head") + s.up * (.55 * np.ptp(h @ s.up) if h is not None else .12 * np.linalg.norm(neck - s.at["hips"][1])))
+        s.edges = {}                                                   # a foot of one piece tips over the front or the back edge of its sole: these two points
         for x in "LR":
             S = "." + x
             put("shoulder" + x, roles["upperarm" + S], H("upperarm" + S)), put("elbow" + x, roles["lowerarm" + S], H("lowerarm" + S)), put("wrist" + x, roles["hand" + S], H("hand" + S))
@@ -127,6 +128,7 @@ class Body:
             elif f is not None:
                 along, low = f @ s.fwd, f @ s.up
                 toe = H("foot" + S) + s.fwd * (.82 * along.max() + .18 * along.min() - H("foot" + S) @ s.fwd) + s.up * (.8 * low.min() + .2 * low.max() - H("foot" + S) @ s.up)
+                s.edges[x] = [s.left * (toe @ s.left) + s.fwd * q + s.up * low.min() for q in (along.max(), along.min())]
             else:
                 toe = H("foot" + S) + (s.fwd * .30 - s.up * .12) * np.linalg.norm(H("foot" + S) - H("shin" + S))
             put("toe" + x, roles["foot" + S], toe)
@@ -143,11 +145,12 @@ class Body:
 
     def now(s):
         """{joint: its place in the world} as the rig stands at this moment."""
-        W, out = np.array(s.arm.matrix_world), {}
-        for j, (b, p) in s.at.items():
-            K = W @ np.array(s.arm.pose.bones[b].matrix) @ np.linalg.inv(s.rest[b])
-            out[j] = K[:3, :3] @ p + K[:3, 3]
-        return out
+        return {j: s.place(b, p) for j, (b, p) in s.at.items()}
+
+    def place(s, bone, p):
+        """Where a point that is known at rest is now, in the world, carried by its bone."""
+        K = np.array(s.arm.matrix_world) @ np.array(s.arm.pose.bones[bone].matrix) @ np.linalg.inv(s.rest[bone])
+        return K[:3, :3] @ p + K[:3, 3]
 
 
 def options(argv, flags=()):
